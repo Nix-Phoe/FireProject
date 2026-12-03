@@ -17,16 +17,7 @@ BaseMaterial::BaseMaterial(std::string name) : MaterialGL(name) {
     l_Proj = glGetUniformLocation(vp->getId(), "Proj");
     l_Model = glGetUniformLocation(vp->getId(), "Model");
 
-    //Le temps pour déformation:
-    //le_debut = std::chrono::steady_clock::now();
-
-    //temps_accumulé = 0.0f;
-    //amplitude_accumulé = 0.01f;
-   // la_vitesse = 0.01f;
-
-    //l_temps = glGetUniformLocation(vp->getId(), "temps");
-    //l_amplitude = glGetUniformLocation(vp->getId(), "amplitude");
-    //vitesse = glGetUniformLocation(vp->getId(), "vitesse");
+   
    
 }
 
@@ -57,30 +48,7 @@ void BaseMaterial::animate(Node *o, const float elapsedTime) {
 
   
 
-  /*
-    std::chrono::duration<float> ecoule = std::chrono::steady_clock::now() - le_debut;
-    float temps = ecoule.count() ;
-    temps_accumulé = temps ;
-  */ 
-   
-   /*glProgramUniform1f(
-       vp->getId(),
-       vitesse,
-       la_vitesse);*/ 
-
-  /*
-    glProgramUniform1f(
-       vp->getId(),
-       l_amplitude,
-       amplitude_accumulé);
-  */ 
-
-   /*
-    glProgramUniform1f(
-       vp->getId(),
-       l_temps,
-       temps_accumulé);
-   */
+ 
 
    glProgramUniformMatrix4fv(
        vp->getId(),

@@ -59,11 +59,7 @@ void PhongMaterial::animate(Node *o, const float elapsedTime) {
     // Position de la lumiere : le point P (0, 5, 0), defini dans le repere de la scene
     glm::vec3 P = glm::vec3(0.0f, 0.0f, 0.0f);
 
-    // Le shader travaille dans le repere de l'objet : on convertit P du repere
-    // de la scene vers le repere de o. A refaire a chaque frame, car le repere
-    // de o change quand on manipule l'objet.
-    //Frame *repereScene = Scene::getInstance()->frame();
-    //glm::vec3 Pobjet = repereScene->convertPtTo(P, o->frame());
+    
     glm::vec3 Pobjet = m_lumiere->frame()->convertPtTo(P, o->frame());  
     glm::vec3 posCam = Scene::getInstance()->camera()->frame()->convertPtTo(P, o->frame());
     

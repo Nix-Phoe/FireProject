@@ -6,6 +6,8 @@
 #include "Materials/BaseMaterial/RotationMaterial.h"
 #include "Materials/PhongMaterial/PhongMaterial.h"
 #include "Materials/TextureMaterial/TextureMaterial.h"
+#include "Materials/FireMaterial/FireMaterial.h"
+#include "Materials/EclairageFeuMaterial/EclairageFeuMaterial.h"
 
 
 #include "Texture2D.h"
@@ -15,83 +17,87 @@ bool EngineGL::init() {
 
     glEnable(GL_DEPTH_TEST);
     glViewport(0, 0, m_Width, m_Height);
-    setClearColor(glm::vec4(0.5, 0.5, 0.5, 1.0));
+    setClearColor(glm::vec4(0.02, 0.02, 0.035, 1.0)); // ciel de nuit : le feu ressort
     myFBO = new FrameBufferObject("mainFBO", m_Width, m_Height);
 
 
-    // LES EFFETS POSTPROCESSING
-    // Display = simple passage (pass-through) du contenu de myFBO vers l'écran.
+   
     display = new Display("display");
-    // TP précédent, à réactiver plus tard (Flou/Bloom désactivés pour la base vide)
-    // flou = new Flou("flou", m_Width, m_Height);
-    // bloom = new Bloom("bloom", m_Width, m_Height);
 
-    // ===================================================================
-    // TP précédent, à remplacer par la scène du feu de camp
-    // (bunny texturé, noeud pivot A + lumière en orbite, mur/sol en briques)
-    // NB : PhongMaterial et TextureMaterial vont chercher le noeud "lumiere"
-    //      dans leur constructeur -> il faudra recréer ce noeud avant
-    //      d'instancier un de ces matériaux dans la nouvelle scène.
-    // ===================================================================
-    // // TP 2 *******************************************
-    //
-    // // Création d'un materiau de Base
-    // BaseMaterial *material = new BaseMaterial("IMN401-TP2");
-    // //BaseMaterial *material2 = new BaseMaterial("IMN401-TP2");
-    //
-    // Texture2D *texturebunny = new Texture2D(ObjPath + "Textures/Bunny1.png");
-    // Texture2D *texturebunny2 = new Texture2D(ObjPath + "Textures/Bunny2.png");
-    // Texture2D *texturebunny3 = new Texture2D(ObjPath + "Textures/Bunny_N.png");
-    // TextureMaterial *bunny1texmat = new TextureMaterial("bunny");
-    // bunny1texmat->setTextures(texturebunny,texturebunny2,texturebunny3);
-    //
-    // // d'un objet, méthode détaillée
-    // Node *bunny = scene->getNode("Bunny");
-    // bunny->setModel(scene->m_Models.get<ModelGL>(ObjPath + "Bunny.obj"));
-    // bunny->frame()->scale(glm::vec3(30.0));
-    // bunny->setMaterial(bunny1texmat);
-    // scene->getSceneNode()->adopt(bunny);//Bunny base son repère par rapport à la scène
-    //
-    // Node *A = scene->getNode("A");
-    // A->setMaterial(new RotationMaterial("jetourne"));
-    // scene->getSceneNode()->adopt(A); // A base son repère par rapport à bunny
-    // /*
-    // Node *L = scene->getNode("L");
-    // L->setModel(scene->m_Models.get<ModelGL>(ObjPath + "sphere.obj"));
-    // L->frame()->translate(glm::vec3(0.2f,0.0f,0.0f));
-    // L->frame()->scale(glm::vec3(0.1));
-    // L->setMaterial(material2);
-    // A->adopt(L);//L se base par rapport à A
-    // */
-    //
-    // //La lumièeeeeeeeeeeeeere :
-    // //  EngineGL.cpp, dans init(), avant setupEngine()
-    // Node *lumiere = scene->getNode("lumiere");
-    // lumiere->setModel(scene->m_Models.get<ModelGL>(ObjPath + "sphere.obj"));
-    // lumiere->frame()->translate(glm::vec3(5.0f, 0.0f, 0.0f)); // (0,5,0), l'ancien P
-    // lumiere->frame()->scale(glm::vec3(0.8));
-    // lumiere->setMaterial(new BaseMaterial("lumiere")); // nouvelle instance
-    // A->adopt(lumiere);
-    //
-    //
-    // //THe wallllllllllllll
-    //
-    // Texture2D *textureSol = new Texture2D(ObjPath + "Textures/BrickL.png");
-    // Texture2D *textureSolN = new Texture2D(ObjPath + "Textures/BrickL_n.png");
-    // TextureMaterial *sol1texmat = new TextureMaterial("sol");
-    // sol1texmat->setTextures(textureSol, textureSol, textureSolN);
-    //
-    // Node *sol = scene->getNode("Sol");
-    // sol->setModel(scene->m_Models.get<ModelGL>(ObjPath + "wall.obj"));
-    // sol->frame()->translate(glm::vec3(0.0f, -2.2f, 0.0f));
-    // sol->frame()->scale(glm::vec3(2));
-    // sol->setMaterial(sol1texmat);
-    // scene->getSceneNode()->adopt(sol);
-    // ===================================================================
+    // =======================================================================
+    // SCENE : FEU DE CAMP
+    // Unites : 1 unite ~ 30 cm. Le feu est centre a l'origine, le sol a y = 0.
+    // Toutes les valeurs ci-dessous peuvent etre modifiees librement.
+    // =======================================================================
+    const float PI = 3.14159265f;
+
+    ModelGL *sphere = scene->m_Models.get<ModelGL>(ObjPath + "Sphere.obj"); // rayon 0.5
+    ModelGL *quad = scene->m_Models.get<ModelGL>(ObjPath + "Quad.obj");     // -1..1, UV 0..1
+    ModelGL *dalle = scene->m_Models.get<ModelGL>(ObjPath + "Wall.obj");    // dalle 8 x 8, epaisseur 0.04
+
+    // --- Lumiere du feu (partagee par tous les EclairageFeuMaterial)
+    EclairageFeuMaterial::positionFeu = glm::vec3(0.0f, 0.35f, 0.0f);
+    EclairageFeuMaterial::couleurFeu = glm::vec3(1.0f, 0.55f, 0.2f);
+    EclairageFeuMaterial::puissanceFeu = 2.2f;
+    EclairageFeuMaterial::couleurAmbiante = glm::vec3(0.05f, 0.06f, 0.10f);
+
+    // --- Materiaux (un seul par type, partage par tous les noeuds du type)
+    EclairageFeuMaterial *matSol = new EclairageFeuMaterial("terre", glm::vec3(0.20f, 0.16f, 0.12f), glm::vec3(0.0f), 0.02f);
+    EclairageFeuMaterial *matBraises = new EclairageFeuMaterial("braises", glm::vec3(0.10f, 0.05f, 0.02f), glm::vec3(0.9f, 0.28f, 0.05f), 0.0f);
+
+    // --- Sol
+    Node *sol = scene->getNode("Sol");
+    sol->setModel(dalle);
+    sol->frame()->translate(glm::vec3(0.0f, -0.02f, 0.0f)); // dessus de la dalle a y = 0
+    sol->frame()->scale(glm::vec3(1.5f, 1.0f, 1.5f));        // 12 x 12
+    sol->setMaterial(matSol);
+    scene->getSceneNode()->adopt(sol);
+
+    // --- Lit de braises : disque tres aplati qui brille seul (emission)
+    Node *braises = scene->getNode("Braises");
+    braises->setModel(sphere);
+    braises->frame()->translate(glm::vec3(0.0f, 0.02f, 0.0f));
+    braises->frame()->scale(glm::vec3(1.2f, 0.10f, 1.2f));
+    braises->setMaterial(matBraises);
+    scene->getSceneNode()->adopt(braises);
+
+    // --- Bois et pierres : a venir (assets textures + normal maps)
+
+    // --- Flammes : quads croises (2 par flamme, a 90 degres) pour etre vues
+    // sous tous les angles. A adopter en DERNIER : melange additif, elles
+    // doivent etre dessinees apres les objets opaques.
+    // Un FireMaterial par quad (voir FireMaterial.h).
+    struct Flamme {
+        glm::vec3 position;
+        float largeur, hauteur, decalage;
+    };
+    const Flamme flammes[] = {
+        {glm::vec3(0.00f, 0.0f, 0.00f), 0.38f, 0.85f, 0.0f}, // flamme principale
+        {glm::vec3(0.15f, 0.0f, 0.08f), 0.26f, 0.60f, 3.7f},
+        {glm::vec3(-0.14f, 0.0f, -0.06f), 0.24f, 0.55f, 8.1f},
+        {glm::vec3(0.02f, 0.0f, -0.16f), 0.22f, 0.45f, 12.9f},
+    };
+    int n = 0;
+    for (const Flamme &f : flammes) {
+        for (int k = 0; k < 2; k++, n++) {
+            Node *q = scene->getNode("Flamme" + std::to_string(n));
+            q->setModel(quad);
+            // La base visible de la flamme est a ~1/8 du bas du quad
+            q->frame()->translate(f.position + glm::vec3(0.0f, 0.05f + 0.75f * f.hauteur, 0.0f));
+            q->frame()->rotate(glm::vec3(0.0f, 1.0f, 0.0f), k * PI / 2.0f);
+            q->frame()->scale(glm::vec3(f.largeur, f.hauteur, 1.0f));
+            q->setMaterial(new FireMaterial("feu" + std::to_string(n), f.decalage + 1.3f * k));
+            scene->getSceneNode()->adopt(q);
+        }
+    }
+
+    // --- Camera : un peu au-dessus du feu, a quelques pas
+    scene->camera()->lookAt(glm::vec3(0.0f, 0.5f, 0.0f),  // point vise
+                            glm::vec3(0.0f, 2.2f, 4.5f),  // position de la camera
+                            glm::vec3(0.0f, 1.0f, 0.0f));
 
     setupEngine();
-    // TP précédent, à remplacer par la scène du feu de camp
-    // //A->setMaterial(new RotationMaterial("Rotation"));
+   
     return (true);
 
 }

@@ -22,13 +22,7 @@ protected:
     GLProgram *vp;
     GLProgram *fp;
     GLuint l_View, l_Proj, l_Model; // location of uniforms
-    //GLuint l_temps, l_amplitude; //Les accumulateurs
-    //GLuint vitesse;
-    //std::chrono::steady_clock::time_point le_debut;
-
-   // float temps_accumulé;
-   // float amplitude_accumulé;
-   // float la_vitesse;
+   
     
 };
 
