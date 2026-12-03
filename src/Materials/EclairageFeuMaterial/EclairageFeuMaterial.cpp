@@ -47,6 +47,10 @@ EclairageFeuMaterial::EclairageFeuMaterial(std::string name, glm::vec3 couleur, 
     l_IntensiteFeu = glGetUniformLocation(fp->getId(), "intensiteFeu");
     l_PosCam = glGetUniformLocation(fp->getId(), "posCam");
     l_Ambiante = glGetUniformLocation(fp->getId(), "couleurAmbiante");
+    l_TexCouleur = glGetUniformLocation(fp->getId(), "texCouleur");
+    l_TexNormales = glGetUniformLocation(fp->getId(), "texNormales");
+    l_AvecTextures = glGetUniformLocation(fp->getId(), "avecTextures");
+    l_Repetition = glGetUniformLocation(fp->getId(), "repetition");
 
     // La couleur du materiau ne change jamais : envoyee une seule fois
     glProgramUniform3fv(fp->getId(), l_Couleur, 1, glm::value_ptr(m_Couleur));
@@ -56,8 +60,12 @@ EclairageFeuMaterial::EclairageFeuMaterial(std::string name, glm::vec3 couleur, 
 
 EclairageFeuMaterial::~EclairageFeuMaterial() {}
 
-void EclairageFeuMaterial::animate(Node *o, const float elapsedTime) {
-    // Rien a faire ici : tout ce qui depend du noeud est envoye dans render()
+void EclairageFeuMaterial::animate(Node *o, const float elapsedTime) {}
+
+void EclairageFeuMaterial::setTextures(Texture2D *couleur, Texture2D *normales, float repetition) {
+    m_TexCouleur = couleur;
+    m_TexNormales = normales;
+    m_Repetition = repetition;
 }
 
 void EclairageFeuMaterial::render(Node *o) {
@@ -84,6 +92,14 @@ void EclairageFeuMaterial::render(Node *o) {
     glProgramUniform3fv(fp->getId(), l_CouleurFeu, 1, glm::value_ptr(couleurFeu));
     glProgramUniform3fv(fp->getId(), l_Ambiante, 1, glm::value_ptr(couleurAmbiante));
     glProgramUniform1f(fp->getId(), l_IntensiteFeu, puissanceFeu * intensiteVacillante(tempsGlobal()));
+
+    bool avecTextures = m_TexCouleur && m_TexNormales;
+    glProgramUniform1i(fp->getId(), l_AvecTextures, avecTextures);
+    if (avecTextures) {
+        glProgramUniformHandleui64ARB(fp->getId(), l_TexCouleur, m_TexCouleur->getHandle());
+        glProgramUniformHandleui64ARB(fp->getId(), l_TexNormales, m_TexNormales->getHandle());
+        glProgramUniform1f(fp->getId(), l_Repetition, m_Repetition);
+    }
 
     m_ProgramPipeline->bind();
     o->drawGeometry(GL_TRIANGLES);

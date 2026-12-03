@@ -2,6 +2,7 @@
 #define _EclairageFeuMaterial_
 
 #include "MaterialGL.h"
+#include "Texture2D.h"
 #include <glm/glm.hpp>
 
 // ---------------------------------------------------------------------------
@@ -31,6 +32,9 @@ public:
 
     virtual void displayInterface(){};
 
+    // Texture de couleur + normal map (OpenGL), repetees "repetition" fois sur le modele
+    void setTextures(Texture2D *couleur, Texture2D *normales, float repetition = 1.0f);
+
     // Parametres de la lumiere du feu, communs a tous les materiaux de ce type
     static glm::vec3 positionFeu;   // dans le repere du noeud "Scene"
     static glm::vec3 couleurFeu;
@@ -46,6 +50,11 @@ protected:
     // Fragment shader
     GLint l_Couleur, l_Emission, l_Speculaire;
     GLint l_PosFeu, l_CouleurFeu, l_IntensiteFeu, l_PosCam, l_Ambiante;
+    GLint l_TexCouleur, l_TexNormales, l_AvecTextures, l_Repetition;
+
+    Texture2D *m_TexCouleur = nullptr;
+    Texture2D *m_TexNormales = nullptr;
+    float m_Repetition = 1.0f;
 
     glm::vec3 m_Couleur;
     glm::vec3 m_Emission;

@@ -5,7 +5,6 @@
 #include "Materials/BaseMaterial/BaseMaterial.h"
 #include "Materials/BaseMaterial/RotationMaterial.h"
 #include "Materials/PhongMaterial/PhongMaterial.h"
-#include "Materials/TextureMaterial/TextureMaterial.h"
 #include "Materials/FireMaterial/FireMaterial.h"
 #include "Materials/EclairageFeuMaterial/EclairageFeuMaterial.h"
 
@@ -42,23 +41,18 @@ bool EngineGL::init() {
     EclairageFeuMaterial::couleurAmbiante = glm::vec3(0.05f, 0.06f, 0.10f);
 
     // --- Materiaux (un seul par type, partage par tous les noeuds du type)
-    EclairageFeuMaterial *matSol = new EclairageFeuMaterial("terre", glm::vec3(0.20f, 0.16f, 0.12f), glm::vec3(0.0f), 0.02f);
     EclairageFeuMaterial *matBraises = new EclairageFeuMaterial("braises", glm::vec3(0.10f, 0.05f, 0.02f), glm::vec3(0.9f, 0.28f, 0.05f), 0.0f);
 
-    
-
-    
-    // --- Texture du sol:
-    Texture2D *texturesol1 = new Texture2D(ObjPath + "Textures/Ground090_1K-PNG_Color.png");
-    Texture2D *texturesolN = new Texture2D(ObjPath + "Textures/Ground090_1K-PNG_NormalGL.png"); // La texture de la normale 
     // --- Sol
-    TextureMaterial *sol1texmat = new TextureMaterial("sol");
-    sol1texmat->setTextures(texturesol1, texturesol1, texturesolN);
+    EclairageFeuMaterial *matSol = new EclairageFeuMaterial("terre", glm::vec3(0.2f), glm::vec3(0.0f), 0.02f);
+    matSol->setTextures(new Texture2D(ObjPath + "Textures/Ground090_1K-PNG_Color.png"),
+                        new Texture2D(ObjPath + "Textures/Ground090_1K-PNG_NormalGL.png"),
+                        6.0f); // repetitions de la texture sur le sol
     Node *sol = scene->getNode("Sol");
     sol->setModel(dalle);
     sol->frame()->translate(glm::vec3(0.0f, -0.02f, 0.0f)); // dessus de la dalle a y = 0
     sol->frame()->scale(glm::vec3(1.5f, 1.0f, 1.5f));        // 12 x 12
-    sol->setMaterial(sol1texmat);
+    sol->setMaterial(matSol);
     scene->getSceneNode()->adopt(sol);
 
     // --- Lit de braises : disque tres aplati qui brille seul (emission)
