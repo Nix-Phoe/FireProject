@@ -45,12 +45,20 @@ bool EngineGL::init() {
     EclairageFeuMaterial *matSol = new EclairageFeuMaterial("terre", glm::vec3(0.20f, 0.16f, 0.12f), glm::vec3(0.0f), 0.02f);
     EclairageFeuMaterial *matBraises = new EclairageFeuMaterial("braises", glm::vec3(0.10f, 0.05f, 0.02f), glm::vec3(0.9f, 0.28f, 0.05f), 0.0f);
 
+    
+
+    
+    // --- Texture du sol:
+    Texture2D *texturesol1 = new Texture2D(ObjPath + "Textures/Ground090_1K-PNG_Color.png");
+    Texture2D *texturesolN = new Texture2D(ObjPath + "Textures/Ground090_1K-PNG_NormalGL.png"); // La texture de la normale 
     // --- Sol
+    TextureMaterial *sol1texmat = new TextureMaterial("sol");
+    sol1texmat->setTextures(texturesol1, texturesol1, texturesolN);
     Node *sol = scene->getNode("Sol");
     sol->setModel(dalle);
     sol->frame()->translate(glm::vec3(0.0f, -0.02f, 0.0f)); // dessus de la dalle a y = 0
     sol->frame()->scale(glm::vec3(1.5f, 1.0f, 1.5f));        // 12 x 12
-    sol->setMaterial(matSol);
+    sol->setMaterial(sol1texmat);
     scene->getSceneNode()->adopt(sol);
 
     // --- Lit de braises : disque tres aplati qui brille seul (emission)
