@@ -8,6 +8,7 @@
 #include "Materials/TextureMaterial/TextureMaterial.h"
 #include "Materials/FireMaterial/FireMaterial.h"
 #include "Materials/EclairageFeuMaterial/EclairageFeuMaterial.h"
+#include "Materials/CielMaterial/CielMaterial.h"
 
 
 #include "Texture2D.h"
@@ -20,7 +21,16 @@ bool EngineGL::init() {
     setClearColor(glm::vec4(0.02, 0.02, 0.035, 1.0)); // ciel de nuit : le feu ressort
     myFBO = new FrameBufferObject("mainFBO", m_Width, m_Height);
 
+    Texture2D *tCiel = new Texture2D(ObjPath + "Textures/ciel.jpg");
+    //TextureMaterial *matCiel = new TextureMaterial("Mat-ciel");
+    CielMaterial *matCiel = new CielMaterial("Mat-ciel");
+    matCiel->setTextures(tCiel);
 
+    Node *ciel = scene->getNode("ciel");
+    ciel->setModel(scene->m_Models.get<ModelGL>(ObjPath + "Sphere.obj"));
+    ciel->frame()->scale(glm::vec3(1000.0f));
+    ciel->setMaterial(matCiel);
+    scene->getSceneNode()->adopt(ciel);
    
     display = new Display("display");
 
