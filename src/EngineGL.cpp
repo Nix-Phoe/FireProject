@@ -5,10 +5,8 @@
 #include "Materials/BaseMaterial/BaseMaterial.h"
 #include "Materials/BaseMaterial/RotationMaterial.h"
 #include "Materials/PhongMaterial/PhongMaterial.h"
-#include "Materials/TextureMaterial/TextureMaterial.h"
 #include "Materials/FireMaterial/FireMaterial.h"
 #include "Materials/EclairageFeuMaterial/EclairageFeuMaterial.h"
-
 
 #include "Texture2D.h"
 
@@ -20,7 +18,6 @@ bool EngineGL::init() {
     setClearColor(glm::vec4(0.02, 0.02, 0.035, 1.0)); // ciel de nuit : le feu ressort
     myFBO = new FrameBufferObject("mainFBO", m_Width, m_Height);
 
-
    
     display = new Display("display");
 
@@ -31,45 +28,77 @@ bool EngineGL::init() {
     // =======================================================================
     const float PI = 3.14159265f;
 
-    ModelGL *sphere = scene->m_Models.get<ModelGL>(ObjPath + "Sphere.obj"); // rayon 0.5
     ModelGL *quad = scene->m_Models.get<ModelGL>(ObjPath + "Quad.obj");     // -1..1, UV 0..1
     ModelGL *dalle = scene->m_Models.get<ModelGL>(ObjPath + "Wall.obj");    // dalle 8 x 8, epaisseur 0.04
 
     // --- Lumiere du feu (partagee par tous les EclairageFeuMaterial)
-    EclairageFeuMaterial::positionFeu = glm::vec3(0.0f, 0.35f, 0.0f);
+    EclairageFeuMaterial::positionFeu = glm::vec3(0.0f, 0.45f, 0.0f);
     EclairageFeuMaterial::couleurFeu = glm::vec3(1.0f, 0.55f, 0.2f);
-    EclairageFeuMaterial::puissanceFeu = 2.2f;
+    EclairageFeuMaterial::puissanceFeu = 3.6f;
     EclairageFeuMaterial::couleurAmbiante = glm::vec3(0.05f, 0.06f, 0.10f);
 
-    // --- Materiaux (un seul par type, partage par tous les noeuds du type)
-    EclairageFeuMaterial *matSol = new EclairageFeuMaterial("terre", glm::vec3(0.20f, 0.16f, 0.12f), glm::vec3(0.0f), 0.02f);
-    EclairageFeuMaterial *matBraises = new EclairageFeuMaterial("braises", glm::vec3(0.10f, 0.05f, 0.02f), glm::vec3(0.9f, 0.28f, 0.05f), 0.0f);
-
-    
-
-    
-    // --- Texture du sol:
-    Texture2D *texturesol1 = new Texture2D(ObjPath + "Textures/Ground090_1K-PNG_Color.png");
-    Texture2D *texturesolN = new Texture2D(ObjPath + "Textures/Ground090_1K-PNG_NormalGL.png"); // La texture de la normale 
     // --- Sol
-    TextureMaterial *sol1texmat = new TextureMaterial("sol");
-    sol1texmat->setTextures(texturesol1, texturesol1, texturesolN);
+    EclairageFeuMaterial *matSol = new EclairageFeuMaterial("terre", glm::vec3(1.0f), glm::vec3(0.55f, 0.14f, 0.02f), 0.02f);
+    matSol->rayonBraises = 0.42f;
+    matSol->setTextures(new Texture2D(ObjPath + "Textures/Ground090_1K-PNG_Color.png"),
+                        new Texture2D(ObjPath + "Textures/Ground090_1K-PNG_NormalGL.png"),
+                        6.0f); // repetitions de la texture sur le sol
     Node *sol = scene->getNode("Sol");
     sol->setModel(dalle);
     sol->frame()->translate(glm::vec3(0.0f, -0.02f, 0.0f)); // dessus de la dalle a y = 0
     sol->frame()->scale(glm::vec3(1.5f, 1.0f, 1.5f));        // 12 x 12
-    sol->setMaterial(sol1texmat);
+    sol->setMaterial(matSol);
     scene->getSceneNode()->adopt(sol);
 
-    // --- Lit de braises : disque tres aplati qui brille seul (emission)
-    Node *braises = scene->getNode("Braises");
-    braises->setModel(sphere);
-    braises->frame()->translate(glm::vec3(0.0f, 0.02f, 0.0f));
-    braises->frame()->scale(glm::vec3(1.2f, 0.10f, 1.2f));
-    braises->setMaterial(matBraises);
-    scene->getSceneNode()->adopt(braises);
+    // --- Bois : trois modeles de branches reutilises, disposes en faisceau autour du feu
+    EclairageFeuMaterial *matBois = new EclairageFeuMaterial("bois", glm::vec3(1.7f, 1.4f, 1.2f), glm::vec3(0.0f), 0.05f);
+    matBois->setTextures(new Texture2D(ObjPath + "Textures/branches_couleur_2k.jpg"),
+                         new Texture2D(ObjPath + "Textures/branches_normales_2k.png"));
 
-    // --- Bois et pierres : a venir (assets textures + normal maps)
+    struct ModeleBranche {
+        ModelGL *modele;
+        glm::vec3 centre; // centre de la boite englobante, la longueur est selon z
+        float longueur;
+    };
+    const ModeleBranche branches[] = {
+        {scene->m_Models.get<ModelGL>(ObjPath + "branche1.obj"), glm::vec3(0.044f, 0.004f, -0.040f), 1.30f},
+        {scene->m_Models.get<ModelGL>(ObjPath + "branche2.obj"), glm::vec3(0.033f, 0.069f, 0.002f), 1.04f},
+        {scene->m_Models.get<ModelGL>(ObjPath + "branche3.obj"), glm::vec3(-0.023f, 0.037f, -0.077f), 0.78f},
+    };
+
+    struct Buche {
+        int modele;
+        float azimut, distance, hauteur, inclinaison; // degres pour les angles
+        float longueur, epaisseur, roulis;
+    };
+    const Buche buches[] = {
+        // faisceau : bout exterieur au sol, bout interieur releve vers le centre
+        {1, 15.0f, 0.46f, 0.20f, 24.0f, 1.00f, 2.5f, 20.0f},
+        {1, 70.0f, 0.47f, 0.21f, 26.0f, 0.95f, 2.6f, 80.0f},
+        {2, 128.0f, 0.45f, 0.19f, 23.0f, 0.95f, 2.4f, 200.0f},
+        {0, 190.0f, 0.46f, 0.22f, 28.0f, 1.00f, 1.9f, 130.0f},
+        {1, 250.0f, 0.47f, 0.20f, 25.0f, 0.95f, 2.5f, 300.0f},
+        {2, 312.0f, 0.45f, 0.21f, 27.0f, 0.95f, 2.3f, 45.0f},
+        // petit bois presque a plat entre les buches
+        {2, 100.0f, 0.40f, 0.06f, 6.0f, 0.65f, 1.6f, 10.0f},
+        {1, 160.0f, 0.40f, 0.06f, 5.0f, 0.70f, 1.5f, 170.0f},
+        {0, 280.0f, 0.36f, 0.07f, 7.0f, 0.70f, 1.2f, 250.0f},
+    };
+    int numeroBuche = 0;
+    for (const Buche &b : buches) {
+        const ModeleBranche &m = branches[b.modele];
+        float azimut = glm::radians(b.azimut);
+        Node *buche = scene->getNode("Buche" + std::to_string(numeroBuche++));
+        buche->setModel(m.modele);
+        buche->frame()->translate(glm::vec3(b.distance * std::sin(azimut), b.hauteur, b.distance * std::cos(azimut)));
+        buche->frame()->rotate(glm::vec3(0.0f, 1.0f, 0.0f), azimut + PI); // z local vers le centre
+        buche->frame()->rotate(glm::vec3(1.0f, 0.0f, 0.0f), -glm::radians(b.inclinaison));
+        buche->frame()->rotate(glm::vec3(0.0f, 0.0f, 1.0f), glm::radians(b.roulis));
+        buche->frame()->scale(glm::vec3(b.epaisseur, b.epaisseur, b.longueur / m.longueur));
+        buche->frame()->translate(-m.centre);
+        buche->setMaterial(matBois);
+        scene->getSceneNode()->adopt(buche);
+    }
 
     // --- Flammes : quads croises (2 par flamme, a 90 degres) pour etre vues
     // sous tous les angles. A adopter en DERNIER : melange additif, elles
@@ -80,10 +109,13 @@ bool EngineGL::init() {
         float largeur, hauteur, decalage;
     };
     const Flamme flammes[] = {
-        {glm::vec3(0.00f, 0.0f, 0.00f), 0.38f, 0.85f, 0.0f}, // flamme principale
-        {glm::vec3(0.15f, 0.0f, 0.08f), 0.26f, 0.60f, 3.7f},
-        {glm::vec3(-0.14f, 0.0f, -0.06f), 0.24f, 0.55f, 8.1f},
-        {glm::vec3(0.02f, 0.0f, -0.16f), 0.22f, 0.45f, 12.9f},
+        {glm::vec3(0.00f, 0.0f, 0.00f), 0.80f, 1.40f, 0.0f}, // flamme principale
+        {glm::vec3(0.24f, 0.0f, 0.10f), 0.46f, 1.10f, 3.7f},
+        {glm::vec3(-0.25f, 0.0f, -0.06f), 0.44f, 1.15f, 8.1f},
+        {glm::vec3(0.04f, 0.0f, -0.24f), 0.40f, 0.95f, 12.9f},
+        {glm::vec3(-0.13f, 0.0f, 0.23f), 0.40f, 0.80f, 17.3f},
+        {glm::vec3(0.30f, 0.0f, -0.14f), 0.32f, 0.75f, 21.5f},
+        {glm::vec3(-0.04f, 0.10f, 0.02f), 0.52f, 1.05f, 26.2f},
     };
     int n = 0;
     for (const Flamme &f : flammes) {
@@ -92,7 +124,7 @@ bool EngineGL::init() {
             q->setModel(quad);
             // La base visible de la flamme est a ~1/8 du bas du quad
             q->frame()->translate(f.position + glm::vec3(0.0f, 0.05f + 0.75f * f.hauteur, 0.0f));
-            q->frame()->rotate(glm::vec3(0.0f, 1.0f, 0.0f), k * PI / 2.0f);
+            q->frame()->rotate(glm::vec3(0.0f, 1.0f, 0.0f), PI / 4.0f + k * PI / 2.0f);
             q->frame()->scale(glm::vec3(f.largeur, f.hauteur, 1.0f));
             q->setMaterial(new FireMaterial("feu" + std::to_string(n), f.decalage + 1.3f * k));
             scene->getSceneNode()->adopt(q);
@@ -100,8 +132,8 @@ bool EngineGL::init() {
     }
 
     // --- Camera : un peu au-dessus du feu, a quelques pas
-    scene->camera()->lookAt(glm::vec3(0.0f, 0.5f, 0.0f),  // point vise
-                            glm::vec3(0.0f, 2.2f, 4.5f),  // position de la camera
+    scene->camera()->lookAt(glm::vec3(0.0f, 0.55f, 0.0f),  // point vise
+                            glm::vec3(0.0f, 1.15f, 2.9f),  // position de la camera
                             glm::vec3(0.0f, 1.0f, 0.0f));
 
     setupEngine();
