@@ -194,8 +194,8 @@ void OBJLoader::computeNormals(GeometricModel *model) {
 void OBJLoader::computeTangents(GeometricModel *model) {
     ///////////////// Compute Tangent space - Nvidia Code
     model->listTangents.resize(model->listVertex.size() + 1);
-    glm::vec3 *tan1 = new glm::vec3[model->listVertex.size()];
-    glm::vec3 *tan2 = new glm::vec3[model->listVertex.size()];
+    std::vector<glm::vec3> tan1(model->listVertex.size(), glm::vec3(0.0f));
+    std::vector<glm::vec3> tan2(model->listVertex.size(), glm::vec3(0.0f));
 
     for (int i = 0; i < (int)model->listFaces.size(); i++) {
         Face c_face = model->listFaces[i];
@@ -217,7 +217,10 @@ void OBJLoader::computeTangents(GeometricModel *model) {
         float s2 = w3.x - w1.x;
         float t1 = w2.y - w1.y;
         float t2 = w3.y - w1.y;
-        float r = 1.0F / (s1 * t2 - s2 * t1);
+        float det = s1 * t2 - s2 * t1;
+        if (det == 0.0f) // UV degenerees : ce triangle ne contribue pas
+            continue;
+        float r = 1.0F / det;
         glm::vec3 sdir((t2 * x1 - t1 * x2) * r, (t2 * y1 - t1 * y2) * r,
                        (t2 * z1 - t1 * z2) * r);
         glm::vec3 tdir((s1 * x2 - s2 * x1) * r, (s1 * y2 - s2 * y1) * r,
@@ -237,8 +240,10 @@ void OBJLoader::computeTangents(GeometricModel *model) {
 
         // Gram-Schmidt orthogonalize calculate T'
         float dotnt = glm::dot(n, t);
-        model->listTangents[a] = glm::vec4(glm::normalize((t - (dotnt * n))), (glm::dot(glm::cross(n, t), tan2[a]) < 0.0f) ? -1.0f : 1.0f);
+        glm::vec3 ortho = t - dotnt * n;
+        float longueur = glm::length(ortho);
+        glm::vec3 tangente = longueur > 0.0f ? ortho / longueur : glm::vec3(1.0f, 0.0f, 0.0f);
+        model->listTangents[a] = glm::vec4(tangente, (glm::dot(glm::cross(n, t), tan2[a]) < 0.0f) ? -1.0f : 1.0f);
     }
 
-    delete[] tan1;
 }

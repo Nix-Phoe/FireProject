@@ -17,6 +17,7 @@ out VTF {
     vec3 tangenteMonde;
     vec3 bitangenteMonde;
     vec2 uv;
+    vec3 positionLocale;
 };
 
 layout(location = 0) in vec3 Position;
@@ -30,6 +31,7 @@ void main() {
     normaleMonde = NormalMatrix * Normale;
     tangenteMonde = mat3(Model) * Tangente.xyz;
     bitangenteMonde = cross(normaleMonde, tangenteMonde) * Tangente.w;
-    uv = Texture.xy;
+    uv = vec2(Texture.x, 1.0 - Texture.y); // stb charge l image avec la ligne du haut en v = 0
+    positionLocale = Position;
     gl_Position = Proj * View * pMonde;
 }

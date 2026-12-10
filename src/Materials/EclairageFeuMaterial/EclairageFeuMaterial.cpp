@@ -11,6 +11,8 @@ glm::vec3 EclairageFeuMaterial::positionFeu = glm::vec3(0.0f, 0.35f, 0.0f);
 glm::vec3 EclairageFeuMaterial::couleurFeu = glm::vec3(1.0f, 0.55f, 0.2f);
 float EclairageFeuMaterial::puissanceFeu = 2.2f;
 glm::vec3 EclairageFeuMaterial::couleurAmbiante = glm::vec3(0.05f, 0.06f, 0.10f);
+glm::vec3 EclairageFeuMaterial::directionCiel = glm::vec3(-0.4f, 1.0f, 0.3f);
+glm::vec3 EclairageFeuMaterial::couleurCiel = glm::vec3(0.22f, 0.28f, 0.45f);
 
 // Intensite du feu a l'instant t (secondes) : 1 +/- ~30 %, sans motif regulier
 // visible grace a des frequences non multiples les unes des autres.
@@ -51,6 +53,9 @@ EclairageFeuMaterial::EclairageFeuMaterial(std::string name, glm::vec3 couleur, 
     l_TexNormales = glGetUniformLocation(fp->getId(), "texNormales");
     l_AvecTextures = glGetUniformLocation(fp->getId(), "avecTextures");
     l_Repetition = glGetUniformLocation(fp->getId(), "repetition");
+    l_DirCiel = glGetUniformLocation(fp->getId(), "dirCiel");
+    l_CouleurCiel = glGetUniformLocation(fp->getId(), "couleurCiel");
+    l_RayonBraises = glGetUniformLocation(fp->getId(), "rayonBraises");
 
     // La couleur du materiau ne change jamais : envoyee une seule fois
     glProgramUniform3fv(fp->getId(), l_Couleur, 1, glm::value_ptr(m_Couleur));
@@ -92,6 +97,11 @@ void EclairageFeuMaterial::render(Node *o) {
     glProgramUniform3fv(fp->getId(), l_CouleurFeu, 1, glm::value_ptr(couleurFeu));
     glProgramUniform3fv(fp->getId(), l_Ambiante, 1, glm::value_ptr(couleurAmbiante));
     glProgramUniform1f(fp->getId(), l_IntensiteFeu, puissanceFeu * intensiteVacillante(tempsGlobal()));
+
+    glm::vec3 dirCielMonde = glm::normalize(glm::mat3(sc->getSceneNode()->frame()->getModelMatrix()) * directionCiel);
+    glProgramUniform3fv(fp->getId(), l_DirCiel, 1, glm::value_ptr(dirCielMonde));
+    glProgramUniform3fv(fp->getId(), l_CouleurCiel, 1, glm::value_ptr(couleurCiel));
+    glProgramUniform1f(fp->getId(), l_RayonBraises, rayonBraises);
 
     bool avecTextures = m_TexCouleur && m_TexNormales;
     glProgramUniform1i(fp->getId(), l_AvecTextures, avecTextures);
