@@ -9,6 +9,7 @@
 //  - fragCoord / iResolution -> uv du quad (0..1), recu du vertex shader
 //  - iTime -> uniform temps (secondes, envoye par FireMaterial::animate)
 //  - une seule flamme centree au lieu de 5 cote a cote (q.x *= 5., mod(q.x,1.))
+//  - ondulation des langues, degrade plus orange, fondu a la base et par la tranche
 //  - alpha borne a [0,1] ; le fond noir devient invisible grace au melange
 //    additif (GL_ONE, GL_ONE) active dans FireMaterial::render
 // ---------------------------------------------------------------------------
@@ -16,6 +17,7 @@
 layout(location = 0) out vec4 Color;
 
 in vec2 uv;           // coordonnees de texture du quad (0..1)
+in float face;
 uniform float temps;  // temps ecoule en secondes
 
 // procedural noise from IQ
@@ -63,6 +65,7 @@ void main() {
     float T3 = max(3.0, 1.25 * strength) * temps;  // vitesse de montee du bruit
     q.x -= 0.5;                                    // original : mod(q.x,1.)-0.5
     q.y -= 0.25;
+    q.x += 0.22 * noise(vec2(q.y * 1.7 - 2.2 * temps, 0.7 * temps)) * uv.y * 2.0; // langues qui ondulent
 
     // Bruit qui defile vers le haut -> forme turbulente de la flamme
     float n = fbm(strength * q - vec2(0.0, T3));
@@ -73,10 +76,10 @@ void main() {
     c1 = clamp(c1, 0.0, 1.0);
 
     // Degrade de couleur : rouge -> orange -> jaune -> blanc au coeur
-    vec3 col = vec3(1.5 * c1, 1.5 * c1 * c1 * c1, c1 * c1 * c1 * c1 * c1 * c1);
+    vec3 col = vec3(1.5 * c1, 1.4 * c1 * c1, c1 * c1 * c1 * c1);
 
     // Attenuation vers le haut du quad
     float a = clamp(c * (1.0 - pow(uv.y, 3.0)), 0.0, 1.0);
 
-    Color = vec4(col * a, 1.0); // noir = rien n'est ajoute (melange additif)
+    Color = vec4(col * a * smoothstep(0.1, 0.6, face) * smoothstep(0.1, 0.2, uv.y), 1.0); // noir = rien n'est ajoute (melange additif)
 }
