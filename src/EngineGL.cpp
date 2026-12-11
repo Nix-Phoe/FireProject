@@ -20,13 +20,13 @@ bool EngineGL::init() {
     myFBO = new FrameBufferObject("mainFBO", m_Width, m_Height);
 
     Texture2D *tCiel = new Texture2D(ObjPath + "Textures/ciel.jpg");
-    //TextureMaterial *matCiel = new TextureMaterial("Mat-ciel");
     CielMaterial *matCiel = new CielMaterial("Mat-ciel");
     matCiel->setTextures(tCiel);
+    matCiel->setExposure(0.5f);
 
     Node *ciel = scene->getNode("ciel");
     ciel->setModel(scene->m_Models.get<ModelGL>(ObjPath + "Sphere.obj"));
-    ciel->frame()->scale(glm::vec3(1000.0f));
+    ciel->frame()->scale(glm::vec3(10000.0f));
     ciel->setMaterial(matCiel);
     scene->getSceneNode()->adopt(ciel);
    
