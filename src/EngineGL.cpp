@@ -51,8 +51,8 @@ bool EngineGL::init() {
     // --- Sol
     EclairageFeuMaterial *matSol = new EclairageFeuMaterial("terre", glm::vec3(1.0f), glm::vec3(0.55f, 0.14f, 0.02f), 0.02f);
     matSol->rayonBraises = 0.12f;
-    matSol->setTextures(new Texture2D(ObjPath + "Textures/Ground090_1K-PNG_Color.png"),
-                        new Texture2D(ObjPath + "Textures/Ground090_1K-PNG_NormalGL.png"),
+    matSol->setTextures(new Texture2D(ObjPath + "Textures/Ground090_4K-PNG_Color.png"),
+                        new Texture2D(ObjPath + "Textures/Ground090_4K-PNG_NormalGL.png"),
                         6.0f); // repetitions de la texture sur le sol
     Node *sol = scene->getNode("Sol");
     sol->setModel(dalle);
