@@ -8,6 +8,7 @@
 #include "Materials/FireMaterial/FireMaterial.h"
 #include "Materials/EclairageFeuMaterial/EclairageFeuMaterial.h"
 #include "Materials/CielMaterial/CielMaterial.h"
+#include "Materials/CactusMaterial/CactusMaterial.h"
 
 #include "Texture2D.h"
 
@@ -19,6 +20,7 @@ bool EngineGL::init() {
     setClearColor(glm::vec4(0.02, 0.02, 0.035, 1.0)); // ciel de nuit : le feu ressort
     myFBO = new FrameBufferObject("mainFBO", m_Width, m_Height);
 
+    //ciel
     Texture2D *tCiel = new Texture2D(ObjPath + "Textures/ciel.jpg");
     CielMaterial *matCiel = new CielMaterial("Mat-ciel");
     matCiel->setTextures(tCiel);
@@ -139,6 +141,48 @@ bool EngineGL::init() {
             q->frame()->scale(glm::vec3(f.largeur, f.hauteur, 1.0f));
             q->setMaterial(new FireMaterial("feu" + std::to_string(n), f.decalage + 1.3f * k));
             scene->getSceneNode()->adopt(q);
+        }
+    }
+
+    glm::vec3 centreLumiere(0.0f, 0.8f, 0.0f);
+    Node *lumiere = scene->getNode("lumiere");
+    lumiere->frame()->translate(centreLumiere);
+    scene->getSceneNode()->adopt(lumiere);
+
+    // cactus
+    Texture2D *tCactusDiffus = new Texture2D(ObjPath + "Textures/cactus-couleur.jpg");
+    Texture2D *tCactusNormals = new Texture2D(ObjPath + "Textures/cactus-normals.png");
+    Texture2D *tCactusAlpha = new Texture2D(ObjPath + "Textures/cactus-alpha.png");
+    Texture2D *tCactusTranslucency = new Texture2D(ObjPath + "Textures/cactus-translucency.png");
+
+    const int nbTypes = 9;
+    const int copiesParType = 2;
+    const int totalCactus = nbTypes * copiesParType;
+    float rayonBase = 2.5f;
+    int indexInstance = 0;
+
+    for (int typeIdx = 1; typeIdx <= nbTypes; ++typeIdx) {
+        std::string nomType = "cactus" + std::to_string(typeIdx);
+        auto modeleCactus = scene->m_Models.get<ModelGL>(ObjPath + nomType + ".obj");        
+
+        for (int copie = 0; copie < copiesParType; ++copie) {
+            float angle = (2.0f * PI * indexInstance) / static_cast<float>(totalCactus);
+            float rayon = rayonBase + (copie == 0 ? -0.4f : 0.6f) + 0.15f * ((typeIdx % 3) - 1);
+            glm::vec3 pos = centreLumiere + glm::vec3(rayon * std::cos(angle), -0.8f, rayon * std::sin(angle));
+            std::string nomNoeud = nomType + "_inst" + std::to_string(copie);
+
+            CactusMaterial *matCactus = new CactusMaterial("MatCactus-" + nomNoeud);
+            matCactus->setTextures(tCactusDiffus, tCactusNormals, tCactusAlpha, tCactusTranslucency);
+
+            Node *cactus = scene->getNode(nomNoeud);
+            cactus->setModel(modeleCactus);
+            cactus->frame()->translate(pos);
+            // Orientation vers l'extérieur ou l'intérieur autour de l'axe Y
+            cactus->frame()->rotate(glm::vec3(0.0f, 1.0f, 0.0f), -angle);
+            cactus->setMaterial(matCactus);
+            scene->getSceneNode()->adopt(cactus);
+
+            ++indexInstance;
         }
     }
 
