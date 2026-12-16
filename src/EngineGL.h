@@ -1,18 +1,13 @@
-
 #ifndef _ENGINE_GL_H
 #define _ENGINE_GL_H
 
+#include "Effects/Display/Display.h"
+#include "FrameBufferObject.h"
 #include "NodeCollector.h"
 #include "Scene.h"
 #include <glad/glad.h>
 #include <glm/glm.hpp>
 #include <string>
-
-#include "FrameBufferObject.h"
-
-#include "Effects/Display/Display.h"
-#include "Effects/Flou/Flou.h"
-#include "Effects/Bloom/Bloom.h"
 
 class EngineGL {
 public:
@@ -22,15 +17,11 @@ public:
 
     bool init();
 
-    bool loadScene(std::string filename);
-
     void render();
 
     void animate(const float elapsedTime);
 
     void onWindowResize(int w, int h);
-
-    double getFrameTime();
 
     int getWidth() { return m_Width; };
 
@@ -50,10 +41,8 @@ protected:
 
     NodeCollector *allNodes;
 
-    // For TP 4
+    // La scene est dessinee dans myFBO, puis recopiee a l'ecran par display
     FrameBufferObject *myFBO;
     Display *display;
-    Flou *flou;
-    Bloom *bloom;
 };
 #endif

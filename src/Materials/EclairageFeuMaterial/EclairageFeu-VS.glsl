@@ -13,25 +13,27 @@ out gl_PerVertex {
 
 out VTF {
     vec3 positionMonde;
+    vec3 positionLocale;
     vec3 normaleMonde;
     vec3 tangenteMonde;
     vec3 bitangenteMonde;
     vec2 uv;
-    vec3 positionLocale;
 };
 
 layout(location = 0) in vec3 Position;
 layout(location = 2) in vec3 Normale;
-layout(location = 3) in vec3 Texture;
+layout(location = 3) in vec3 TexCoord;
 layout(location = 4) in vec4 Tangente;
 
 void main() {
     vec4 pMonde = Model * vec4(Position, 1.0);
+
     positionMonde = pMonde.xyz;
+    positionLocale = Position;
     normaleMonde = NormalMatrix * Normale;
     tangenteMonde = mat3(Model) * Tangente.xyz;
     bitangenteMonde = cross(normaleMonde, tangenteMonde) * Tangente.w;
-    uv = vec2(Texture.x, 1.0 - Texture.y); // stb charge l image avec la ligne du haut en v = 0
-    positionLocale = Position;
+    uv = vec2(TexCoord.x, 1.0 - TexCoord.y); // stb charge les images de haut en bas
+
     gl_Position = Proj * View * pMonde;
 }

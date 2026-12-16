@@ -1,32 +1,24 @@
-
-
 #ifndef _FireMaterial_
 #define _FireMaterial_
 
 #include "MaterialGL.h"
-#include <ctime>
 
+// Flamme animee sur un quad, en melange additif.
+// Un materiau par quad : chacun garde son propre temps, donc sa propre forme.
 class FireMaterial : public MaterialGL {
 public:
-    // decalage : temps de depart (s) -> chaque flamme a une forme differente.
-    // Un FireMaterial par noeud : Model est envoye dans animate().
-    FireMaterial(std::string name = "", float decalage = 0.0f);
+    FireMaterial(const std::string &name, float decalage);
 
-    ~FireMaterial();
+    void render(Node *o) override;
 
-    virtual void render(Node *o);
+    void animate(Node *o, const float elapsedTime) override;
 
-    virtual void animate(Node *o, const float elapsedTime);
-
-    virtual void displayInterface(){};
-
-protected:
+private:
     GLProgram *vp;
     GLProgram *fp;
-    GLuint l_View, l_Proj, l_Model; // location of uniforms (vertex shader)
-    GLuint l_Temps;                 // location de "temps" (fragment shader)
-    float temps;                    // temps accumule en secondes (remplace iTime)
+    GLint l_Model, l_View, l_Proj, l_Temps;
 
+    float m_Temps; // secondes
 };
 
 #endif

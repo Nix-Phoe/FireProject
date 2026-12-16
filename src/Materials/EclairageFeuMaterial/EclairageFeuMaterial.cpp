@@ -1,34 +1,25 @@
 #include "EclairageFeuMaterial.h"
 #include "Node.h"
-#include "Scene.h"
 #include <chrono>
 #include <cmath>
 #include <glm/gtc/matrix_inverse.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
-// Valeurs par defaut de la lumiere du feu (modifiables depuis EngineGL::init)
-glm::vec3 EclairageFeuMaterial::positionFeu = glm::vec3(0.0f, 0.35f, 0.0f);
-glm::vec3 EclairageFeuMaterial::couleurFeu = glm::vec3(1.0f, 0.55f, 0.2f);
-float EclairageFeuMaterial::puissanceFeu = 2.2f;
-glm::vec3 EclairageFeuMaterial::couleurAmbiante = glm::vec3(0.05f, 0.06f, 0.10f);
-glm::vec3 EclairageFeuMaterial::directionCiel = glm::vec3(-0.4f, 1.0f, 0.3f);
-glm::vec3 EclairageFeuMaterial::couleurCiel = glm::vec3(0.22f, 0.28f, 0.45f);
+LumieresScene EclairageFeuMaterial::lumieres;
 
-// Intensite du feu a l'instant t (secondes) : 1 +/- ~30 %, sans motif regulier
-// visible grace a des frequences non multiples les unes des autres.
+// Sinus de frequences non multiples : le vacillement ne montre pas de motif regulier
 static float intensiteVacillante(float t) {
     return 1.0f + 0.15f * std::sin(7.3f * t) + 0.10f * std::sin(13.1f * t + 1.7f) + 0.07f * std::sin(23.7f * t + 0.4f);
 }
 
-// Temps global en secondes depuis le premier appel : identique pour tous les
-// materiaux, independant du nombre de noeuds qui partagent un materiau.
 static float tempsGlobal() {
     static const auto debut = std::chrono::steady_clock::now();
     return std::chrono::duration<float>(std::chrono::steady_clock::now() - debut).count();
 }
 
-EclairageFeuMaterial::EclairageFeuMaterial(std::string name, glm::vec3 couleur, glm::vec3 emission, float speculaire)
-    : MaterialGL(name), m_Couleur(couleur), m_Emission(emission), m_Speculaire(speculaire) {
+EclairageFeuMaterial::EclairageFeuMaterial(const std::string &name, const std::string &fichierCouleur,
+                                           const std::string &fichierNormales)
+    : MaterialGL(name), m_TexCouleur(fichierCouleur), m_TexNormales(fichierNormales) {
 
     vp = new GLProgram(MaterialPath + "EclairageFeuMaterial/EclairageFeu-VS.glsl", GL_VERTEX_SHADER);
     fp = new GLProgram(MaterialPath + "EclairageFeuMaterial/EclairageFeu-FS.glsl", GL_FRAGMENT_SHADER);
@@ -36,82 +27,72 @@ EclairageFeuMaterial::EclairageFeuMaterial(std::string name, glm::vec3 couleur, 
     m_ProgramPipeline->useProgramStage(vp, GL_VERTEX_SHADER_BIT);
     m_ProgramPipeline->useProgramStage(fp, GL_FRAGMENT_SHADER_BIT);
 
+    l_Model = glGetUniformLocation(vp->getId(), "Model");
     l_View = glGetUniformLocation(vp->getId(), "View");
     l_Proj = glGetUniformLocation(vp->getId(), "Proj");
-    l_Model = glGetUniformLocation(vp->getId(), "Model");
     l_NormalMatrix = glGetUniformLocation(vp->getId(), "NormalMatrix");
 
-    l_Couleur = glGetUniformLocation(fp->getId(), "couleur");
-    l_Emission = glGetUniformLocation(fp->getId(), "emission");
+    l_TexCouleur = glGetUniformLocation(fp->getId(), "texCouleur");
+    l_TexNormales = glGetUniformLocation(fp->getId(), "texNormales");
+    l_Teinte = glGetUniformLocation(fp->getId(), "teinte");
+    l_Repetition = glGetUniformLocation(fp->getId(), "repetition");
     l_Speculaire = glGetUniformLocation(fp->getId(), "speculaire");
+    l_RayonBraises = glGetUniformLocation(fp->getId(), "rayonBraises");
+    l_CouleurBraises = glGetUniformLocation(fp->getId(), "couleurBraises");
+
+    l_PosCam = glGetUniformLocation(fp->getId(), "posCam");
     l_PosFeu = glGetUniformLocation(fp->getId(), "posFeu");
     l_CouleurFeu = glGetUniformLocation(fp->getId(), "couleurFeu");
     l_IntensiteFeu = glGetUniformLocation(fp->getId(), "intensiteFeu");
-    l_PosCam = glGetUniformLocation(fp->getId(), "posCam");
-    l_Ambiante = glGetUniformLocation(fp->getId(), "couleurAmbiante");
-    l_TexCouleur = glGetUniformLocation(fp->getId(), "texCouleur");
-    l_TexNormales = glGetUniformLocation(fp->getId(), "texNormales");
-    l_AvecTextures = glGetUniformLocation(fp->getId(), "avecTextures");
-    l_Repetition = glGetUniformLocation(fp->getId(), "repetition");
-    l_DirCiel = glGetUniformLocation(fp->getId(), "dirCiel");
-    l_CouleurCiel = glGetUniformLocation(fp->getId(), "couleurCiel");
-    l_RayonBraises = glGetUniformLocation(fp->getId(), "rayonBraises");
-
-    // La couleur du materiau ne change jamais : envoyee une seule fois
-    glProgramUniform3fv(fp->getId(), l_Couleur, 1, glm::value_ptr(m_Couleur));
-    glProgramUniform3fv(fp->getId(), l_Emission, 1, glm::value_ptr(m_Emission));
-    glProgramUniform1f(fp->getId(), l_Speculaire, m_Speculaire);
-}
-
-EclairageFeuMaterial::~EclairageFeuMaterial() {}
-
-void EclairageFeuMaterial::animate(Node *o, const float elapsedTime) {}
-
-void EclairageFeuMaterial::setTextures(Texture2D *couleur, Texture2D *normales, float repetition) {
-    m_TexCouleur = couleur;
-    m_TexNormales = normales;
-    m_Repetition = repetition;
+    l_CouleurAmbiante = glGetUniformLocation(fp->getId(), "couleurAmbiante");
+    l_DirEtoiles = glGetUniformLocation(fp->getId(), "dirEtoiles");
+    l_CouleurEtoiles = glGetUniformLocation(fp->getId(), "couleurEtoiles");
 }
 
 void EclairageFeuMaterial::render(Node *o) {
-    Scene *sc = Scene::getInstance();
+    envoyerTransformations(o);
+    envoyerSurface();
+    envoyerLumieres();
 
-    // --- Matrices (par noeud) ; l'eclairage est calcule dans le repere monde
+    m_ProgramPipeline->bind();
+    o->drawGeometry(GL_TRIANGLES);
+    m_ProgramPipeline->release();
+}
+
+void EclairageFeuMaterial::envoyerTransformations(Node *o) {
     glm::mat4 model = o->frame()->getModelMatrix();
-    glm::mat3 normalMatrix = glm::inverseTranspose(glm::mat3(model)); // correcte meme avec une echelle non uniforme
-    glm::mat4 view = sc->camera()->getViewMatrix();
-    glm::mat4 proj = sc->camera()->getProjectionMatrix();
+    glm::mat3 normalMatrix = glm::inverseTranspose(glm::mat3(model));
+    glm::mat4 view = scene->camera()->getViewMatrix();
+    glm::mat4 proj = scene->camera()->getProjectionMatrix();
 
     glProgramUniformMatrix4fv(vp->getId(), l_Model, 1, GL_FALSE, glm::value_ptr(model));
     glProgramUniformMatrix3fv(vp->getId(), l_NormalMatrix, 1, GL_FALSE, glm::value_ptr(normalMatrix));
     glProgramUniformMatrix4fv(vp->getId(), l_View, 1, GL_FALSE, glm::value_ptr(view));
     glProgramUniformMatrix4fv(vp->getId(), l_Proj, 1, GL_FALSE, glm::value_ptr(proj));
+}
 
-    // --- Lumiere du feu : position exprimee dans le repere "Scene" -> monde
-    //     (suit la scene quand on la tourne au trackball)
-    glm::vec3 posFeuMonde = glm::vec3(sc->getSceneNode()->frame()->getModelMatrix() * glm::vec4(positionFeu, 1.0f));
-    glm::vec3 posCamMonde = glm::vec3(sc->camera()->frame()->getModelMatrix()[3]);
-
-    glProgramUniform3fv(fp->getId(), l_PosFeu, 1, glm::value_ptr(posFeuMonde));
-    glProgramUniform3fv(fp->getId(), l_PosCam, 1, glm::value_ptr(posCamMonde));
-    glProgramUniform3fv(fp->getId(), l_CouleurFeu, 1, glm::value_ptr(couleurFeu));
-    glProgramUniform3fv(fp->getId(), l_Ambiante, 1, glm::value_ptr(couleurAmbiante));
-    glProgramUniform1f(fp->getId(), l_IntensiteFeu, puissanceFeu * intensiteVacillante(tempsGlobal()));
-
-    glm::vec3 dirCielMonde = glm::normalize(glm::mat3(sc->getSceneNode()->frame()->getModelMatrix()) * directionCiel);
-    glProgramUniform3fv(fp->getId(), l_DirCiel, 1, glm::value_ptr(dirCielMonde));
-    glProgramUniform3fv(fp->getId(), l_CouleurCiel, 1, glm::value_ptr(couleurCiel));
+void EclairageFeuMaterial::envoyerSurface() {
+    glProgramUniformHandleui64ARB(fp->getId(), l_TexCouleur, m_TexCouleur.getHandle());
+    glProgramUniformHandleui64ARB(fp->getId(), l_TexNormales, m_TexNormales.getHandle());
+    glProgramUniform3fv(fp->getId(), l_Teinte, 1, glm::value_ptr(teinte));
+    glProgramUniform1f(fp->getId(), l_Repetition, repetition);
+    glProgramUniform1f(fp->getId(), l_Speculaire, speculaire);
     glProgramUniform1f(fp->getId(), l_RayonBraises, rayonBraises);
+    glProgramUniform3fv(fp->getId(), l_CouleurBraises, 1, glm::value_ptr(couleurBraises));
+}
 
-    bool avecTextures = m_TexCouleur && m_TexNormales;
-    glProgramUniform1i(fp->getId(), l_AvecTextures, avecTextures);
-    if (avecTextures) {
-        glProgramUniformHandleui64ARB(fp->getId(), l_TexCouleur, m_TexCouleur->getHandle());
-        glProgramUniformHandleui64ARB(fp->getId(), l_TexNormales, m_TexNormales->getHandle());
-        glProgramUniform1f(fp->getId(), l_Repetition, m_Repetition);
-    }
+void EclairageFeuMaterial::envoyerLumieres() {
+    // Les lumieres suivent la scene quand on la tourne au trackball
+    glm::mat4 sceneVersMonde = scene->getSceneNode()->frame()->getModelMatrix();
+    glm::vec3 posFeu = glm::vec3(sceneVersMonde * glm::vec4(lumieres.positionFeu, 1.0f));
+    glm::vec3 dirEtoiles = glm::normalize(glm::mat3(sceneVersMonde) * lumieres.directionEtoiles);
+    glm::vec3 posCam = glm::vec3(scene->camera()->frame()->getModelMatrix()[3]);
 
-    m_ProgramPipeline->bind();
-    o->drawGeometry(GL_TRIANGLES);
-    m_ProgramPipeline->release();
+    glProgramUniform3fv(fp->getId(), l_PosCam, 1, glm::value_ptr(posCam));
+    glProgramUniform3fv(fp->getId(), l_PosFeu, 1, glm::value_ptr(posFeu));
+    glProgramUniform3fv(fp->getId(), l_CouleurFeu, 1, glm::value_ptr(lumieres.couleurFeu));
+    glProgramUniform1f(fp->getId(), l_IntensiteFeu, lumieres.puissanceFeu * intensiteVacillante(tempsGlobal()));
+    glProgramUniform3fv(fp->getId(), l_CouleurAmbiante, 1, glm::value_ptr(lumieres.couleurAmbiante));
+    glProgramUniform3fv(fp->getId(), l_DirEtoiles, 1, glm::value_ptr(dirEtoiles));
+    glProgramUniform3fv(fp->getId(), l_CouleurEtoiles, 1, glm::value_ptr(lumieres.couleurEtoiles));
 }
