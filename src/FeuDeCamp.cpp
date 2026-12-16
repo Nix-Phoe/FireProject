@@ -1,11 +1,16 @@
 #include "FeuDeCamp.h"
 
+#include "Materials/CactusMaterial/CactusMaterial.h"
+#include "Materials/CielMaterial/CielMaterial.h"
 #include "Materials/EclairageFeuMaterial/EclairageFeuMaterial.h"
 #include "Materials/FireMaterial/FireMaterial.h"
 #include "Scene.h"
 #include <glm/gtc/constants.hpp>
 
 namespace {
+
+// Les cactus sont eclaires depuis le noeud "lumiere"
+const glm::vec3 CENTRE_LUMIERE(0.0f, 0.8f, 0.0f);
 
 const glm::vec3 AXE_X(1.0f, 0.0f, 0.0f);
 const glm::vec3 AXE_Y(0.0f, 1.0f, 0.0f);
@@ -33,18 +38,27 @@ void reglerLumieres() {
     lumieres.couleurEtoiles = glm::vec3(0.22f, 0.28f, 0.45f);
 }
 
+void creerCiel(Scene *scene) {
+    CielMaterial *materiau = new CielMaterial("ciel");
+    materiau->setTextures(new Texture2D(ObjPath + "Textures/ciel.jpg"));
+    materiau->setExposure(0.5f);
+
+    Node *ciel = ajouterNoeud(scene, "ciel", chargerModele(scene, "Sphere.obj"), materiau);
+    ciel->frame()->scale(glm::vec3(10000.0f));
+}
+
 void creerSol(Scene *scene) {
     EclairageFeuMaterial *terre = new EclairageFeuMaterial("terre",
-                                                           ObjPath + "Textures/Ground090_1K-PNG_Color.png",
-                                                           ObjPath + "Textures/Ground090_1K-PNG_NormalGL.png");
+                                                           ObjPath + "Textures/Ground090_4K-PNG_Color.png",
+                                                           ObjPath + "Textures/Ground090_4K-PNG_NormalGL.png");
     terre->repetition = 6.0f;
     terre->speculaire = 0.02f;
-    terre->rayonBraises = 0.42f;
+    terre->rayonBraises = 0.12f;
     terre->couleurBraises = glm::vec3(0.55f, 0.14f, 0.02f);
 
     Node *sol = ajouterNoeud(scene, "Sol", chargerModele(scene, "Wall.obj"), terre);
-    sol->frame()->translate(glm::vec3(0.0f, -0.02f, 0.0f)); // dessus de la dalle a y = 0
-    sol->frame()->scale(glm::vec3(1.5f, 1.0f, 1.5f));
+    sol->frame()->translate(glm::vec3(0.0f, -0.2f, 0.0f)); // dessus de la dalle a y = 0
+    sol->frame()->scale(glm::vec3(10.5f, 10.0f, 10.5f));
 }
 
 struct ModeleBranche {
@@ -101,6 +115,40 @@ void creerBuches(Scene *scene) {
     }
 }
 
+void creerCactus(Scene *scene) {
+    Node *lumiere = scene->getNode("lumiere");
+    lumiere->frame()->translate(CENTRE_LUMIERE);
+    scene->getSceneNode()->adopt(lumiere);
+
+    Texture2D *diffus = new Texture2D(ObjPath + "Textures/cactus-couleur.jpg");
+    Texture2D *normales = new Texture2D(ObjPath + "Textures/cactus-normals.png");
+    Texture2D *alpha = new Texture2D(ObjPath + "Textures/cactus-alpha.png");
+    Texture2D *translucidite = new Texture2D(ObjPath + "Textures/cactus-translucency.png");
+
+    const int nbModeles = 9;
+    const int copiesParModele = 2;
+    const float rayonBase = 2.5f;
+
+    int instance = 0;
+    for (int modele = 1; modele <= nbModeles; ++modele) {
+        ModelGL *forme = chargerModele(scene, "cactus" + std::to_string(modele) + ".obj");
+
+        for (int copie = 0; copie < copiesParModele; ++copie, ++instance) {
+            float angle = glm::two_pi<float>() * instance / (nbModeles * copiesParModele);
+            float rayon = rayonBase + (copie == 0 ? -0.4f : 0.6f) + 0.15f * ((modele % 3) - 1);
+            std::string nom = "cactus" + std::to_string(modele) + "_inst" + std::to_string(copie);
+
+            // Un materiau par cactus : CactusMaterial envoie ses uniforms dans animate()
+            CactusMaterial *materiau = new CactusMaterial("MatCactus-" + nom);
+            materiau->setTextures(diffus, normales, alpha, translucidite);
+
+            Node *cactus = ajouterNoeud(scene, nom, forme, materiau);
+            cactus->frame()->translate(CENTRE_LUMIERE + glm::vec3(rayon * std::cos(angle), -CENTRE_LUMIERE.y, rayon * std::sin(angle)));
+            cactus->frame()->rotate(AXE_Y, -angle);
+        }
+    }
+}
+
 struct Flamme {
     glm::vec3 position;
     float largeur, hauteur, decalage;
@@ -140,8 +188,10 @@ void creerFlammes(Scene *scene) {
 
 void construireFeuDeCamp(Scene *scene) {
     reglerLumieres();
+    creerCiel(scene);
     creerSol(scene);
     creerBuches(scene);
+    creerCactus(scene);
     creerFlammes(scene);
 
     scene->camera()->lookAt(glm::vec3(0.0f, 0.55f, 0.0f),  // point vise
