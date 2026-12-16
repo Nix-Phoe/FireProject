@@ -1,43 +1,41 @@
 #ifndef _CactusMaterial_
 #define _CactusMaterial_
 
+#include "Lumieres.h"
 #include "MaterialGL.h"
 #include "Texture2D.h"
 
+// Feuillage decoupe par un masque alpha, eclaire par le feu et les etoiles (Phong).
+// La translucidite laisse passer la lumiere du feu a travers les feuilles.
+// Tout est envoye dans render() : un materiau peut servir a plusieurs noeuds.
 class CactusMaterial : public MaterialGL {
 public:
-    CactusMaterial(std::string name = "");
+    CactusMaterial(const std::string &name, const std::string &fichierCouleur, const std::string &fichierNormales,
+                   const std::string &fichierAlpha, const std::string &fichierTranslucidite);
 
-    ~CactusMaterial();
+    void render(Node *o) override;
 
-    virtual void render(Node *o);
+    float kD = 0.8f;
+    float kS = 0.3f;
+    float brillance = 32.0f;
+    float kTranslucidite = 0.5f;
 
-    virtual void animate(Node *o, const float elapsedTime);
+private:
+    void envoyerTransformations(Node *o);
+    void envoyerSurface();
 
-    virtual void displayInterface() {};
+    Texture2D m_TexCouleur;
+    Texture2D m_TexNormales;
+    Texture2D m_TexAlpha;
+    Texture2D m_TexTranslucidite;
 
-    void setTextures(Texture2D *diffus, Texture2D *normales = nullptr, Texture2D *alpha = nullptr, Texture2D *translucency = nullptr);
-
-protected:
     GLProgram *vp;
     GLProgram *fp;
 
-    GLint l_View, l_Proj, l_Model;
-    GLint l_PosLum;                
-    GLint l_PosCam;
-    GLint l_kA, l_kD, l_kS, l_s, l_t; //COEFFICIENTS 
-    GLint l_CA, l_CD, l_CL;//Couleur
-
-    //Les adresses des textures 
-    GLint l_Tex1, l_Tex2, l_Tex3, l_Tex4;
-
-    //Les textures (Pointeur)
-    Texture2D *m_tex1 = nullptr;
-    Texture2D *m_tex2 = nullptr;
-    Texture2D *m_tex3 = nullptr;
-    Texture2D *m_tex4 = nullptr;
-
-    Node *m_lumiere;
+    GLint l_Model, l_View, l_Proj, l_NormalMatrix;
+    GLint l_TexCouleur, l_TexNormales, l_TexAlpha, l_TexTranslucidite;
+    GLint l_kD, l_kS, l_Brillance, l_kTranslucidite;
+    UniformsLumieres m_Lumieres;
 };
 
 #endif

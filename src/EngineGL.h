@@ -1,7 +1,7 @@
 #ifndef _ENGINE_GL_H
 #define _ENGINE_GL_H
 
-#include "Effects/Display/Display.h"
+#include "Effects/PostFeu/PostFeu.h"
 #include "FrameBufferObject.h"
 #include "NodeCollector.h"
 #include "Scene.h"
@@ -41,8 +41,8 @@ protected:
 
     NodeCollector *allNodes;
 
-    // La scene est dessinee dans myFBO, puis recopiee a l'ecran par display
+    // La scene est dessinee dans myFBO, puis postFeu la traite vers l'ecran
     FrameBufferObject *myFBO;
-    Display *display;
+    PostFeu *postFeu;
 };
 #endif

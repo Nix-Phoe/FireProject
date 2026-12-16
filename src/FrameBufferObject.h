@@ -32,6 +32,8 @@ public:
      **/
     Texture2D *getColorTexture();
 
+    Texture2D *getDepthTexture() { return depthTexture; }
+
     int getWidth();
     int getHeight();
 

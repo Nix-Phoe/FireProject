@@ -42,7 +42,7 @@ static void message_callback(GLenum source, GLenum type, GLuint id, GLenum sever
 }
 
 EngineGL::EngineGL(int width, int height)
-    : m_Width(width), m_Height(height), scene(Scene::getInstance()), allNodes(NULL), myFBO(NULL), display(NULL) {
+    : m_Width(width), m_Height(height), scene(Scene::getInstance()), allNodes(NULL), myFBO(NULL), postFeu(NULL) {
     scene->resizeViewport(m_Width, m_Height);
 }
 
@@ -54,7 +54,7 @@ bool EngineGL::init() {
     glViewport(0, 0, m_Width, m_Height);
     setClearColor(glm::vec4(0.02f, 0.02f, 0.035f, 1.0f)); // ciel de nuit
     myFBO = new FrameBufferObject("mainFBO", m_Width, m_Height);
-    display = new Display("display");
+    postFeu = new PostFeu("postFeu", m_Width, m_Height);
 
     construireFeuDeCamp(scene);
     setupEngine();
@@ -82,12 +82,13 @@ void EngineGL::render() {
         node->render();
     myFBO->disable();
 
-    display->apply(myFBO, NULL); // NULL : framebuffer de la fenetre
+    postFeu->apply(myFBO, NULL); // NULL : framebuffer de la fenetre
 }
 
 void EngineGL::animate(const float elapsedTime) {
     for (Node *node : allNodes->nodes)
         node->animate(elapsedTime);
+    postFeu->animate(elapsedTime);
 
     scene->camera()->updateBuffer();
 }
@@ -96,6 +97,7 @@ void EngineGL::onWindowResize(int w, int h) {
     m_Width = w;
     m_Height = h;
     myFBO->resizeFBO(w, h);
+    postFeu->redimensionner(w, h);
     glViewport(0, 0, w, h);
 
     scene->resizeViewport(w, h);

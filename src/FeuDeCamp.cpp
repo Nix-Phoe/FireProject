@@ -9,9 +9,6 @@
 
 namespace {
 
-// Les cactus sont eclaires depuis le noeud "lumiere"
-const glm::vec3 CENTRE_LUMIERE(0.0f, 0.8f, 0.0f);
-
 const glm::vec3 AXE_X(1.0f, 0.0f, 0.0f);
 const glm::vec3 AXE_Y(0.0f, 1.0f, 0.0f);
 const glm::vec3 AXE_Z(0.0f, 0.0f, 1.0f);
@@ -29,13 +26,12 @@ Node *ajouterNoeud(Scene *scene, const std::string &nom, ModelGL *modele, Materi
 }
 
 void reglerLumieres() {
-    LumieresScene &lumieres = EclairageFeuMaterial::lumieres;
-    lumieres.positionFeu = glm::vec3(0.0f, 0.45f, 0.0f);
-    lumieres.couleurFeu = glm::vec3(1.0f, 0.55f, 0.2f);
-    lumieres.puissanceFeu = 3.6f;
-    lumieres.couleurAmbiante = glm::vec3(0.05f, 0.06f, 0.10f);
-    lumieres.directionEtoiles = glm::vec3(-0.4f, 1.0f, 0.3f);
-    lumieres.couleurEtoiles = glm::vec3(0.22f, 0.28f, 0.45f);
+    Lumieres::positionFeu = glm::vec3(0.0f, 0.45f, 0.0f);
+    Lumieres::couleurFeu = glm::vec3(1.0f, 0.55f, 0.2f);
+    Lumieres::puissanceFeu = 3.6f;
+    Lumieres::couleurAmbiante = glm::vec3(0.05f, 0.06f, 0.10f);
+    Lumieres::directionEtoiles = glm::vec3(-0.4f, 1.0f, 0.3f);
+    Lumieres::couleurEtoiles = glm::vec3(0.22f, 0.28f, 0.45f);
 }
 
 void creerCiel(Scene *scene) {
@@ -116,15 +112,11 @@ void creerBuches(Scene *scene) {
 }
 
 void creerCactus(Scene *scene) {
-    Node *lumiere = scene->getNode("lumiere");
-    lumiere->frame()->translate(CENTRE_LUMIERE);
-    scene->getSceneNode()->adopt(lumiere);
-
-    Texture2D *diffus = new Texture2D(ObjPath + "Textures/cactus-couleur.jpg");
-    Texture2D *normales = new Texture2D(ObjPath + "Textures/cactus-normals.png");
-    Texture2D *alpha = new Texture2D(ObjPath + "Textures/cactus-alpha.png");
-    Texture2D *translucidite = new Texture2D(ObjPath + "Textures/cactus-translucency.png");
-
+    CactusMaterial *materiau = new CactusMaterial("cactus",
+                                                  ObjPath + "Textures/cactus-couleur.jpg",
+                                                  ObjPath + "Textures/cactus-normals.png",
+                                                  ObjPath + "Textures/cactus-alpha.png",
+                                                  ObjPath + "Textures/cactus-translucency.png");
     const int nbModeles = 9;
     const int copiesParModele = 2;
     const float rayonBase = 2.5f;
@@ -138,12 +130,8 @@ void creerCactus(Scene *scene) {
             float rayon = rayonBase + (copie == 0 ? -0.4f : 0.6f) + 0.15f * ((modele % 3) - 1);
             std::string nom = "cactus" + std::to_string(modele) + "_inst" + std::to_string(copie);
 
-            // Un materiau par cactus : CactusMaterial envoie ses uniforms dans animate()
-            CactusMaterial *materiau = new CactusMaterial("MatCactus-" + nom);
-            materiau->setTextures(diffus, normales, alpha, translucidite);
-
             Node *cactus = ajouterNoeud(scene, nom, forme, materiau);
-            cactus->frame()->translate(CENTRE_LUMIERE + glm::vec3(rayon * std::cos(angle), -CENTRE_LUMIERE.y, rayon * std::sin(angle)));
+            cactus->frame()->translate(glm::vec3(rayon * std::cos(angle), 0.0f, rayon * std::sin(angle)));
             cactus->frame()->rotate(AXE_Y, -angle);
         }
     }
